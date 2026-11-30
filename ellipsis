@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-ELLIPSIS_VERSION="1.0.3"
+ELLIPSIS_VERSION="1.0.4"
 
 # --- Defaults (overridden by config) ---
 ELLIPSIS_CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/ellipsis"
@@ -184,6 +184,17 @@ launchagent_path() {
     echo "$HOME/Library/LaunchAgents/${ELLIPSIS_LAUNCHD_LABEL}.plist"
 }
 
+config_line() {
+    # A config file line for an optional setting; commented out at its default
+    local name="$1" default="$2"
+    local value="${!name}"
+    if [[ "$value" == "$default" ]]; then
+        echo "# $name=\"$default\""
+    else
+        echo "$name=\"$value\""
+    fi
+}
+
 # --- Subcommand: init ---
 cmd_init() {
     echo "ellipsis init -- setting up automated dotfile syncing"
@@ -198,10 +209,16 @@ cmd_init() {
         exit 1
     fi
 
-    # Auto-detect values
+    # Values from an existing config become the defaults; detection fills
+    # in only what the config does not set
+    load_config
+    local configured_host="$ELLIPSIS_REMOTE_HOST"
+    local configured_transport="$ELLIPSIS_REMOTE_TRANSPORT"
     detect_remote
-    local shell_configs
-    shell_configs=$(detect_shell_configs)
+    ELLIPSIS_REMOTE_HOST="${configured_host:-$ELLIPSIS_REMOTE_HOST}"
+    ELLIPSIS_REMOTE_TRANSPORT="${configured_transport:-$ELLIPSIS_REMOTE_TRANSPORT}"
+    local shell_configs="$ELLIPSIS_SHELL_CONFIGS"
+    [[ -z "$shell_configs" ]] && shell_configs=$(detect_shell_configs)
     local os
     os=$(detect_os)
     local scheduler
@@ -217,8 +234,12 @@ cmd_init() {
         *) scheduler="none" ;;
     esac
 
-    # Present detected values
-    echo "Detected configuration:"
+    # Present current values
+    if [[ -f "$ELLIPSIS_CONFIG_FILE" ]]; then
+        echo "Current configuration (from $ELLIPSIS_CONFIG_FILE):"
+    else
+        echo "Detected configuration:"
+    fi
     echo "  Remote host:      ${ELLIPSIS_REMOTE_HOST:-unknown} (${ELLIPSIS_REMOTE_TRANSPORT:-unknown})"
     echo "  Shell configs:    ${shell_configs:-none detected}"
     echo "  Auto-add dirs:    ${ELLIPSIS_AUTO_ADD_DIRS:-(none)}"
@@ -259,11 +280,11 @@ ELLIPSIS_SYNC_INTERVAL=$ELLIPSIS_SYNC_INTERVAL
 ELLIPSIS_AUTO_ADD_DIRS="$ELLIPSIS_AUTO_ADD_DIRS"
 
 # Uncomment to customise:
-# ELLIPSIS_COMMIT_PREFIX="auto"
-# ELLIPSIS_LOGFILE="$ELLIPSIS_DATA_DIR/sync.log"
-# ELLIPSIS_LOCK="/tmp/ellipsis-sync.lock"
-# ELLIPSIS_LAUNCHD_LABEL="io.github.ellipsis.sync"
-# ELLIPSIS_EXTRA_SECRET_PATTERNS=""
+$(config_line ELLIPSIS_COMMIT_PREFIX "auto")
+$(config_line ELLIPSIS_LOGFILE "$ELLIPSIS_DATA_DIR/sync.log")
+$(config_line ELLIPSIS_LOCK "/tmp/ellipsis-sync.lock")
+$(config_line ELLIPSIS_LAUNCHD_LABEL "io.github.ellipsis.sync")
+$(config_line ELLIPSIS_EXTRA_SECRET_PATTERNS "")
 EOF
     echo "Wrote config to $ELLIPSIS_CONFIG_FILE"
 

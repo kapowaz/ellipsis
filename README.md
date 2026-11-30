@@ -60,7 +60,7 @@ mv ellipsis ~/bin/  # or /usr/local/bin/
    ```
 
    This will:
-   - Auto-detect your remote, shell, and OS
+   - Auto-detect your remote, shell, and OS (when you run it again, the values in your existing config file are the defaults)
    - Write a config file to `~/.config/ellipsis/config.sh`
    - Install a pre-commit validation hook
    - Set up a scheduler (LaunchAgent on macOS, systemd timer or cron on Linux)
